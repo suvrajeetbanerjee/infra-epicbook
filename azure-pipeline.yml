@@ -1,0 +1,43 @@
+trigger:
+  - main
+
+pool:
+  vmImage: ubuntu-latest
+
+variables:
+  # These are set in Azure DevOps Pipeline Variables (not hardcoded)
+  ARM_SUBSCRIPTION_ID: $(subscriptionId)
+  ARM_CLIENT_ID: $(clientId)
+  ARM_CLIENT_SECRET: $(clientSecret)
+  ARM_TENANT_ID: $(tenantId)
+  environment: 'prod'
+
+stages:
+  - stage: Terraform_Apply
+    displayName: "Provision Azure Infrastructure (Prod)"
+    jobs:
+      - job: TerraformJob
+        displayName: "Run Terraform Locally in Pipeline"
+        steps:
+          - task: TerraformInstaller@1
+            inputs:
+              terraformVersion: '1.9.0'
+
+          - script: |
+              echo "Initializing Terraform (local backend)"
+              terraform init -input=false
+
+              echo "Validating Terraform"
+              terraform validate
+
+              echo "Planning Infra for $(environment)"
+              terraform plan -out=tfplan -input=false \
+                -var "subscription_id=$(ARM_SUBSCRIPTION_ID)" \
+                -var "client_id=$(ARM_CLIENT_ID)" \
+                -var "client_secret=$(ARM_CLIENT_SECRET)" \
+                -var "tenant_id=$(ARM_TENANT_ID)" \
+                -var "environment=$(environment)"
+
+              echo "Applying Infra"
+              terraform apply -auto-approve tfplan
+            displayName: "Terraform Init, Plan & Apply (Local State)"
